@@ -1,0 +1,9 @@
+pylon
+*.o
+*.dSYM/
+.DS_Store
+standards_local/
+*.pdf
+*.xsd
+*.wsdl
+*.schema.json

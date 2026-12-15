@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  verify:
+    name: Clean-Room & C11 Reference Controller
+    runs-on: codeberg-small
+    container:
+      image: rust:1-bookworm
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git make gcc
+
+      - name: Checkout pylon
+        uses: https://data.forgejo.org/actions/checkout@v4
+
+      - name: Clean-room guard
+        run: |
+          if git ls-files | grep -iE '\.(pdf|xsd|wsdl|schema\.json)$'; then
+            echo "ERROR: copyrighted specification/schema files must never be tracked!"
+            exit 1
+          fi
+          if git ls-files | grep -E '^standards_local/'; then
+            echo "ERROR: standards_local/ must never be tracked!"
+            exit 1
+          fi
+
+      - name: Checkout & build Talos + Hermes static libraries
+        run: |
+          git clone --depth 1 https://github.com/keraunos-ev/talos.git ../open-secc
+          git clone --depth 1 https://github.com/keraunos-ev/hermes.git ../hermes
+          cargo build --manifest-path ../open-secc/Cargo.toml -p talos-ffi
+          cargo build --manifest-path ../hermes/Cargo.toml -p hermes-ffi
+
+      - name: Build & test pylon (C11 -Wall -Wextra -Werror)
+        run: make clean test
